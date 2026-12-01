@@ -189,3 +189,23 @@ gained timers, parameters and a clock.
 including the switch-off-while-driving step. Record the result here.
 
 **Test**: this is the test.
+
+**Results so far (2026-12-01)**, on the robot with `d c vo p`:
+
+- **Driving works, at the right speed.** The pad connected to rosbridge on
+  the Pi 3 s after the server started.
+- **Stutter found and fixed.** Holding Forward, the robot hesitated and
+  `joy_watchdog` released several times. `ros2 topic hz /joy -w 50` on the
+  Pi showed gaps of 1.3-2.1 s and bursts (min 0.000 s), and once the pad's
+  connection dropped and came back 16 s later. Turning the ESP32's Wi-Fi
+  modem sleep off (`ros_link.cpp`) removed the stutter; it stayed gone with
+  the Pi's Bluetooth powered on again. Only a few minutes were driven, and
+  the 16 s drop was not explained separately.
+- **Signal at the pad:** -54 to -57 dBm.
+- **ROS tab:** one `Service /rosapi/topics does not exist` error from
+  rosbridge on the first request; whether the rates then showed is not
+  recorded.
+- **Not yet run:** Joke and Status, the ROS tab rates, and switching the
+  pad off while an arrow is held.
+- Outside this repo: dome_control's `telemetry_node` crashed on the Pi
+  (`undefined symbol ... announcement__convert_to_py`, a stale build).

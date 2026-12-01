@@ -39,8 +39,10 @@ void onEvent(WStype_t type, uint8_t* payload, size_t length) {
     case WStype_CONNECTED:
       connected = true;
       justConnected = true;
+      Serial.printf("Link: rosbridge connected, RSSI %d dBm\n", WiFi.RSSI());
       break;
     case WStype_DISCONNECTED:
+      if (connected) Serial.println("Link: rosbridge disconnected");
       connected = false;
       break;
     case WStype_TEXT:
@@ -65,6 +67,11 @@ void rosLinkStart() {
   connected = false;
   if (hasWifi()) {
     WiFi.mode(WIFI_STA);
+#if !USE_BLE
+    // Modem sleep naps the radio between beacons, which stalled /joy for a second or two at
+    // a time. With BLE it must stay on: the two share the radio.
+    WiFi.setSleep(false);
+#endif
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   }
 }
@@ -84,10 +91,14 @@ void rosLinkStop() {
 void rosLinkLoop() {
   if (wifi == Wifi::OFF) return;
   bool wifiUp = WiFi.status() == WL_CONNECTED;
-  if (wifi == Wifi::JOINING && wifiUp) wifi = Wifi::ONLINE;
+  if (wifi == Wifi::JOINING && wifiUp) {
+    wifi = Wifi::ONLINE;
+    Serial.printf("Link: Wi-Fi joined, RSSI %d dBm\n", WiFi.RSSI());
+  }
   if (wifi == Wifi::ONLINE && !wifiUp) {
     wifi = Wifi::JOINING;
     connected = false;
+    Serial.printf("Link: Wi-Fi lost, status %d\n", WiFi.status());
   }
   if (wifi != Wifi::ONLINE || !hasHost()) return;
 

@@ -2,32 +2,31 @@
 
 ## Open
 
-### Pick up here (2026-12-01): F02 is coded, not yet tried on the robot
+### Pick up here (2026-12-01, evening): F02 drives; finish its demo
 
-**F02 makes the pad Wi-Fi only**; Bluetooth is kept but disabled. Everything
-except the demo (TF02.8) is done on the Mac, committed and pushed. **The
-pad is not flashed.**
+**The pad drives the robot over Wi-Fi**, at the right speed, flashed and
+running on the Pi. A stutter (1-2 s stalls in `/joy`) was fixed by turning
+the ESP32's Wi-Fi modem sleep off. Results are in TF02.8.
 
-- **Before the demo:**
-  - Set `ROSBRIDGE_HOST` in `firmware/src/secrets.h` to the Pi's address,
-    then flash from the Mac (`uvx --from platformio pio run -t upload` in
-    `firmware/`).
-  - On the Pi: check `rosbridge_server` is installed (`ros2 pkg prefix
-    rosbridge_server`), pull, `colcon build --packages-select dome_pad`.
-    Pull and rebuild on the VM too.
-- **Then run F02's demo** (`process/03-features/notdone/F02-wifi-only.md`),
-  including switching the pad off while driving, and record the result in
-  TF02.8. Close F02 with `/close-feature 02` if it passes.
-- **How it works now:** the pad publishes `/joy` through rosbridge on the Pi
-  and repeats it every 100 ms while held; `joy_watchdog` on the Pi releases
-  `/joy` after 0.5 s of silence. Details in `notes.md`, "The Wi-Fi link".
-- **Launch (unchanged commands):** Pi `bl dome2 robot.launch.py --options
-  "d c vo p"`, VM `bl dome2 remote.launch.py --options "vo p"`.
-- **Unverified:** whether 500 ms is long enough for the pad's TCP connect to
-  the Pi (TF02.3); the pad's battery draw with Wi-Fi always on.
+- **Left in F02's demo** (`process/03-features/notdone/F02-wifi-only.md`):
+  - Joke and Status keys. Joke needs the VM launch with `vo p`, pulled and
+    rebuilt; Status needs dome_control rebuilt cleanly on the Pi (its
+    `telemetry_node` crashes on a stale build).
+  - ROS tab rates for `/odom` and `/scan` (rosbridge logged one
+    `/rosapi/topics does not exist` error; check it recovers).
+  - Switching the pad off while an arrow is held: the robot must stop
+    within about half a second.
+  - A longer drive, at the distance where Bluetooth used to drop.
+- Then record the results in TF02.8 and run `/close-feature 02`.
+- **If the link drops again:** watch the pad's serial output for `Link:`
+  lines (`notes.md`, "The Wi-Fi link"). One 16 s drop on the first firmware
+  was never explained.
+- **Launch:** Pi `bl dome2 robot.launch.py --options "d c vo p"`, VM
+  `bl dome2 remote.launch.py --options "vo p"`.
+- **Unverified:** the pad's battery draw with Wi-Fi always on and modem
+  sleep off.
 - dome2's `remote.launch.py` docstring still says dome_pad starts rosbridge
   on the VM; that is stale (another repo).
-- The speech delay after a key press is dome_voice's F15, not dome_pad.
 
 ### Firmware is built on the Mac only
 

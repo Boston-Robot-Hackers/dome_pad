@@ -141,6 +141,17 @@ Yellow Pad ──Wi-Fi, WebSocket──▶ Pi: rosbridge :9090 → /joy (sensor_
   released `/joy`. Without it, a link lost mid-press would leave
   `teleop_twist_joy` with no release. Whether the base also times out
   `/cmd_vel` on its own is unverified.
+- **Wi-Fi power saving is off** (`WiFi.setSleep(false)` in
+  `ros_link.cpp`, Wi-Fi build only). With the ESP32's default modem sleep,
+  `/joy` stalled for 1.3-2.1 s at a time and then arrived in bursts
+  (`ros2 topic hz /joy` on the Pi, 2026-12-01), so the watchdog kept
+  releasing and the robot hesitated. With it off the stutter was gone. The
+  Pi's Bluetooth being on or off made no difference. The BLE build keeps
+  modem sleep, which radio sharing requires.
+- **Link changes are logged on serial:** `Link: Wi-Fi joined` / `Wi-Fi lost`
+  / `rosbridge connected` / `rosbridge disconnected`, with the signal
+  strength. With the reset reason printed at boot, a drop can be told apart
+  as lost Wi-Fi, lost rosbridge or a reboot.
 - **Needs `src/secrets.h`** (git-ignored, copy `secrets.h.sample`):
   `WIFI_SSID`, `WIFI_PASSWORD`, `ROSBRIDGE_HOST` (**the Pi's IP**; `.local`
   names aren't resolved), optional `ROSBRIDGE_PORT` (9090). If DHCP moves
