@@ -202,10 +202,16 @@ including the switch-off-while-driving step. Record the result here.
   the Pi's Bluetooth powered on again. Only a few minutes were driven, and
   the 16 s drop was not explained separately.
 - **Signal at the pad:** -54 to -57 dBm.
-- **ROS tab:** one `Service /rosapi/topics does not exist` error from
-  rosbridge on the first request; whether the rates then showed is not
-  recorded.
-- **Not yet run:** Joke and Status, the ROS tab rates, and switching the
-  pad off while an arrow is held.
+- **ROS tab works**, after a fix on the Pi. At first both rows stayed on
+  "not published" and rosbridge logged `Service /rosapi/topics does not
+  exist`, though `rosapi_node` had started. After the user pulled every
+  package on the Pi and rebuilt the workspace, `/odom` and `/scan` show
+  their rates. Which package was stale was not identified.
+- **Joke and Status work** (VM launch `vo p` up, after the Pi rebuild).
+- **Reconnects by itself.** The pad's serial log showed it connected with
+  no drop for 7 minutes on the fixed firmware, refused every 5 s while the
+  Pi's launch was down for the rebuild, and reconnected when it came back.
+- **Not yet run:** switching the pad off while an arrow is held, and a
+  longer drive at the distance where Bluetooth used to drop.
 - Outside this repo: dome_control's `telemetry_node` crashed on the Pi
   (`undefined symbol ... announcement__convert_to_py`, a stale build).

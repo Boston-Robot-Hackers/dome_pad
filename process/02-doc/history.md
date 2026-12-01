@@ -1,5 +1,16 @@
 # History
 
+## 2026-12-01 (evening) — F02 on the robot: drives, keys and ROS tab work
+
+- **Flashed and run on the Pi and VM.** Driving at the right speed, Joke,
+  Status and the ROS tab rates all work over Wi-Fi.
+- **Stutter fixed:** `/joy` stalled 1.3-2.1 s at a time until the ESP32's
+  Wi-Fi modem sleep was turned off (`ros_link.cpp`). Link changes are now
+  logged on serial.
+- **ROS tab** needed the Pi's whole workspace pulled and rebuilt
+  (`/rosapi/topics` was missing before that).
+- **Still open in the demo:** the pad-off stop test and a longer drive.
+
 ## 2026-12-01 — F02 coded: the pad is Wi-Fi only
 
 - **Firmware:** the pad publishes `/joy` through rosbridge, repeating it

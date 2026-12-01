@@ -4,16 +4,12 @@
 
 ### Pick up here (2026-12-01, evening): F02 drives; finish its demo
 
-**The pad drives the robot over Wi-Fi**, at the right speed, flashed and
-running on the Pi. A stutter (1-2 s stalls in `/joy`) was fixed by turning
-the ESP32's Wi-Fi modem sleep off. Results are in TF02.8.
+**The pad drives the robot over Wi-Fi**, at the right speed; Joke, Status
+and the ROS tab work too. A stutter (1-2 s stalls in `/joy`) was fixed by
+turning the ESP32's Wi-Fi modem sleep off. Results are in TF02.8. All work
+is committed and pushed, and the pad is flashed with it.
 
 - **Left in F02's demo** (`process/03-features/notdone/F02-wifi-only.md`):
-  - Joke and Status keys. Joke needs the VM launch with `vo p`, pulled and
-    rebuilt; Status needs dome_control rebuilt cleanly on the Pi (its
-    `telemetry_node` crashes on a stale build).
-  - ROS tab rates for `/odom` and `/scan` (rosbridge logged one
-    `/rosapi/topics does not exist` error; check it recovers).
   - Switching the pad off while an arrow is held: the robot must stop
     within about half a second.
   - A longer drive, at the distance where Bluetooth used to drop.
