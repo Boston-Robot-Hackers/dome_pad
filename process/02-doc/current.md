@@ -5,7 +5,7 @@
 ### Pick up here (2026-12-01): F02 is coded, not yet tried on the robot
 
 **F02 makes the pad Wi-Fi only**; Bluetooth is kept but disabled. Everything
-except the demo (TF02.8) is done on the Mac. **Nothing is committed and the
+except the demo (TF02.8) is done on the Mac, committed and pushed. **The
 pad is not flashed.**
 
 - **Before the demo:**
