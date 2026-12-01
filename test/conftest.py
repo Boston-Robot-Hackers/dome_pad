@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # conftest — fake ROS 2 modules so the tests run without a ROS install
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-22
-# Updated: 2026-11-22
+# Updated: 2026-12-01
 # Open Source Under MIT license
 """Installs minimal fake `rclpy`, `sensor_msgs.msg` and `std_msgs.msg` modules
 before any test imports `dome_pad.pad_buttons_node`. The fake `Node` records
-what the node creates: its publishers (each a `Mock`) and its subscription
-callbacks, keyed by topic, so a test can call a callback and check what was
-published. If real rclpy is installed (on the robot or the VM), it's used
+what the node creates: its publishers (each a `Mock`), its subscription
+callbacks, keyed by topic, and its timer callbacks, so a test can call a
+callback and check what was published. `declare_parameter` returns the
+default. If real rclpy is installed (on the robot or the VM), it's used
 instead and only the node tests that need the fake are skipped.
 """
 
@@ -24,7 +25,9 @@ class FakeNode:
         self.node_name = name
         self.publishers_by_topic: dict[str, Mock] = {}
         self.callbacks_by_topic: dict = {}
+        self.timer_callbacks: list = []
         self.logger = Mock()
+        self.clock = Mock()
 
     def create_publisher(self, msg_type, topic: str, qos_depth: int) -> Mock:
         publisher = Mock()
@@ -35,13 +38,25 @@ class FakeNode:
         self.callbacks_by_topic[topic] = callback
         return Mock()
 
+    def create_timer(self, period_s: float, callback) -> Mock:
+        self.timer_callbacks.append(callback)
+        return Mock()
+
+    def declare_parameter(self, name: str, default_value) -> Mock:
+        return Mock(value=default_value)
+
     def get_logger(self) -> Mock:
         return self.logger
+
+    def get_clock(self) -> Mock:
+        return self.clock
 
 
 @dataclass
 class FakeJoy:
+    axes: list[float] = field(default_factory=list)
     buttons: list[int] = field(default_factory=list)
+    header: Mock = field(default_factory=Mock, compare=False)
 
 
 @dataclass

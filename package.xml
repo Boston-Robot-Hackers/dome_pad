@@ -4,10 +4,10 @@
   <name>dome_pad</name>
   <version>0.2.0</version>
   <description>
-    The Yellow Pad, an ESP32 touchscreen BLE gamepad for the DOME robot: its
-    firmware (firmware/, built with PlatformIO, not colcon), joy and
-    teleop_twist_joy for driving on the robot, and rosbridge plus the
-    pad_buttons node on the remote computer.
+    The Yellow Pad, an ESP32 touchscreen Wi-Fi gamepad for the DOME robot: its
+    firmware (firmware/, built with PlatformIO, not colcon), rosbridge,
+    teleop_twist_joy and the joy_watchdog node for driving on the robot, and
+    the pad_buttons node on the remote computer.
   </description>
   <maintainer email="pitosalas@gmail.com">pitosalas</maintainer>
   <license>MIT</license>

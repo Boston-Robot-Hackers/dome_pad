@@ -1,13 +1,22 @@
-// Yellow Pad, tabbed design: a touchscreen BLE gamepad for driving a ROS robot via teleop_twist_joy.
+// Yellow Pad, tabbed design: a touchscreen gamepad for driving a ROS robot via teleop_twist_joy.
 //
-// Drive tab: holding an arrow moves the left stick in that direction and holds
-// button 1 (the teleop enable / dead-man button). The Joke, Status and C keys hold
-// buttons 2-4. Releasing stops. Settings tab: per-direction speeds in m/s and rad/s,
+// Drive tab: holding an arrow moves the left stick in that direction and holds /joy
+// button 0 (the teleop enable / dead-man button). The Joke, Status and C keys hold
+// buttons 1-3. Releasing stops. Settings tab: per-direction speeds in m/s and rad/s,
 // saved in flash. On the remote computer, dome_pad's pad_buttons node turns key presses
 // into actions.
+//
+// Transport, chosen by USE_BLE (set by the env in platformio.ini):
+// - 0 (env cyd, the default): Wi-Fi only. The pad publishes sensor_msgs/Joy on /joy through
+//   rosbridge on the robot (ros_link), repeating it while anything is held so the robot's
+//   joy_watchdog can tell a held arrow from a lost link. Bluetooth never starts.
+// - 1 (env cyd_ble): a BLE gamepad, read by joy_node on the robot. Wi-Fi then runs only
+//   while the ROS tab is open, so driving doesn't share the radio with it.
 
 #include <Arduino.h>
+#if USE_BLE
 #include <BleGamepad.h>
+#endif
 #include <Preferences.h>
 #include <SPI.h>
 #include <TFT_eSPI.h>
@@ -20,6 +29,7 @@
 // Anti-aliased fonts from TFT_eSPI's examples (Noto Sans, SIL Open Font License).
 #include "fonts/NotoSansBold15.h"
 #include "fonts/NotoSansMonoSCB20.h"
+#include "ros_link.h"
 #include "ros_tab.h"
 #include "ui.h"
 
@@ -34,9 +44,15 @@ constexpr int TOUCH_CLK = 25;
 constexpr int RAW_X_MIN = 200, RAW_X_MAX = 3700;
 constexpr int RAW_Y_MIN = 240, RAW_Y_MAX = 3800;
 
+#if USE_BLE
 constexpr int16_t AXIS_MIN = 0;
 constexpr int16_t AXIS_MAX = 32767;
 constexpr int16_t AXIS_CENTER = 16384;
+#else
+// While an arrow or key is held, /joy is re-sent this often. It must stay well under
+// joy_watchdog's timeout (0.5 s) on the robot.
+constexpr uint32_t JOY_REPEAT_MS = 100;
+#endif
 
 // The robot's speed at full stick. Must match scale_linear.x and
 // scale_angular.yaw in config/pad.yaml.
@@ -45,7 +61,7 @@ constexpr int ANGULAR_MAX = 1000;  // mrad/s (1.0 rad/s)
 
 constexpr uint32_t LOOP_MS = 20;
 
-// Power saving. 80 MHz is the lowest speed BLE supports, and plenty for touch and drawing.
+// Power saving. 80 MHz is the lowest speed the radio supports, and plenty for touch and drawing.
 // The backlight is a large part of the board's draw: 0 = off, 255 = full.
 constexpr uint32_t CPU_MHZ = 80;
 constexpr int BACKLIGHT_LEVEL = 128;
@@ -55,9 +71,9 @@ constexpr int BACKLIGHT_LEVEL = 128;
 constexpr uint32_t DIM_AFTER_MS = 2 * 60 * 1000;
 constexpr int DIM_LEVEL = 12;
 
-// After this long with no touch the pad deep-sleeps: backlight and screen off, Bluetooth
-// gone (the robot stops). A touch wakes it; it reboots and reconnects in a few seconds,
-// and the waking touch is ignored until lifted.
+// After this long with no touch the pad deep-sleeps: backlight, screen and radio off.
+// A touch wakes it; it reboots and reconnects in a few seconds, and the waking touch is
+// ignored until lifted.
 constexpr uint32_t SLEEP_AFTER_MS = 10 * 60 * 1000;
 
 // Runtime tracking, for measuring battery life. Minutes are saved to flash
@@ -74,7 +90,9 @@ const char* const TAB_NAMES[TAB_COUNT] = {"Drive", "ROS", "Settings"};
 constexpr int ACTION_COUNT = 3;
 // What each key does is set on the remote computer (dome_pad's pad_buttons), not here.
 const char* const ACTION_LABELS[ACTION_COUNT] = {"Joke", "Status", "C"};
+#if USE_BLE
 const uint8_t ACTION_BUTTONS[ACTION_COUNT] = {BUTTON_2, BUTTON_3, BUTTON_4};
+#endif
 
 // A numeric setting, stored in thousandths of its unit (mm/s, mrad/s).
 struct Setting {
@@ -126,7 +144,9 @@ const uint8_t* const FONT_NUMBER = NotoSansMonoSCB20;
 TFT_eSPI tft;
 SPIClass touchSpi(VSPI);
 XPT2046_Touchscreen touch(TOUCH_CS, TOUCH_IRQ);
+#if USE_BLE
 BleGamepad gamepad("Yellow Pad", "pitosalas", 100);
+#endif
 Preferences prefs;
 
 Tab tab = DRIVE;
@@ -136,7 +156,11 @@ int actionHeld = -1;
 int adjustHeld = 0;  // -1 while the finger is on -, +1 on +
 bool stopHeld = false;
 bool wasTouched = false;
+#if USE_BLE
 bool wasConnected = false;
+#else
+uint32_t lastJoyMs = 0;
+#endif
 uint32_t lastActivityMs = 0;
 bool dimmed = false;
 bool swallowTouch = true;  // a touch held at boot or when the screen woke; ignored until lifted
@@ -299,7 +323,7 @@ String runtimeText() {
   return "Run " + formatHM(sinceChargeMin());
 }
 
-// Wi-Fi indicator colour: grey off, amber joining Wi-Fi or connecting to rosbridge,
+// Wi-Fi indicator colour: grey off (only with USE_BLE), amber joining Wi-Fi or connecting to rosbridge,
 // teal connected to rosbridge, red when secrets.h is missing the Wi-Fi or rosbridge settings.
 uint16_t wifiColor(RosLink link) {
   switch (link) {
@@ -319,16 +343,20 @@ int drawIndicator(const char* label, uint16_t color, int right, int cy) {
   return dotX - 3;
 }
 
-// Runtime on the left (amber if a brownout was seen since charge); Bluetooth and Wi-Fi
-// indicators on the right.
-void drawStatus(bool connected) {
+// Runtime on the left (amber if a brownout was seen since charge); the Wi-Fi indicator on
+// the right, with a Bluetooth one beside it when USE_BLE is on.
+void drawStatus() {
   int cy = STATUS_H / 2 + 2;
   tft.fillRect(0, 0, 320, STATUS_H, COLOR_BG);
   shownRuntime = runtimeText();
   drawText(shownRuntime, 12, cy, ML_DATUM, brownoutSeen ? COLOR_WARN : COLOR_DIM, COLOR_BG);
-  shownLink = rosTabLink();
+  shownLink = rosLinkState();
   int x = drawIndicator("WiFi", wifiColor(shownLink), 308, cy);
-  drawIndicator("BT", connected ? COLOR_ACCENT : COLOR_DIM, x - 14, cy);
+#if USE_BLE
+  drawIndicator("BT", wasConnected ? COLOR_ACCENT : COLOR_DIM, x - 14, cy);
+#else
+  (void)x;
+#endif
 }
 
 // A segmented control: one rounded track with the selected tab raised inside it.
@@ -363,11 +391,12 @@ void drawPage() {
 
 void drawAll() {
   tft.fillScreen(COLOR_BG);
-  drawStatus(wasConnected);
+  drawStatus();
   drawTabs();
   drawPage();
 }
 
+#if USE_BLE
 void setButton(uint8_t button, bool down) {
   if (down) {
     gamepad.press(button);
@@ -395,6 +424,53 @@ void sendGamepad() {
   setButton(BUTTON_1, active != NONE);
   for (int i = 0; i < ACTION_COUNT; i++) setButton(ACTION_BUTTONS[i], actionHeld == i);
   if (gamepad.isConnected()) gamepad.sendReport();
+}
+#else
+// Publishes the pad's state on /joy, laid out as joy_node reports the BLE gamepad:
+// axes[0] is turn (+1 left), axes[1] is forward (+1), each the arrow's speed as a fraction
+// of full stick; buttons are the dead-man button, then Joke, Status and C.
+void sendGamepad() {
+  float turn = 0, forward = 0;
+  if (active != NONE) {
+    const Setting& s = settings[active];
+    float fraction = static_cast<float>(s.value) / s.max;
+    switch (active) {
+      case UP: forward = fraction; break;
+      case DOWN: forward = -fraction; break;
+      case LEFT: turn = fraction; break;
+      case RIGHT: turn = -fraction; break;
+      default: break;
+    }
+  }
+  JsonDocument doc;
+  doc["op"] = "publish";
+  doc["topic"] = "/joy";
+  JsonArray axes = doc["msg"]["axes"].to<JsonArray>();
+  axes.add(turn);
+  axes.add(forward);
+  JsonArray buttons = doc["msg"]["buttons"].to<JsonArray>();
+  buttons.add(active != NONE ? 1 : 0);
+  for (int i = 0; i < ACTION_COUNT; i++) buttons.add(actionHeld == i ? 1 : 0);
+  rosLinkSend(doc);
+  lastJoyMs = millis();
+}
+
+void repeatJoyWhileHeld() {
+  bool held = active != NONE || actionHeld >= 0;
+  if (held && millis() - lastJoyMs >= JOY_REPEAT_MS) sendGamepad();
+}
+#endif
+
+void rosLinkOnConnect() {
+  rosTabOnConnect();
+#if !USE_BLE
+  JsonDocument doc;
+  doc["op"] = "advertise";
+  doc["topic"] = "/joy";
+  doc["type"] = "sensor_msgs/msg/Joy";
+  rosLinkSend(doc);
+  sendGamepad();  // start the robot from a centered, released state
+#endif
 }
 
 void setActive(Dir d) {
@@ -431,8 +507,12 @@ void setStopHeld(bool held) {
 
 void selectTab(Tab t) {
   if (t == tab) return;
-  // Wi-Fi runs only while the ROS tab is open, so driving never shares the radio with it.
   if (tab == ROS) rosTabStop();
+#if USE_BLE
+  // With BLE, Wi-Fi runs only while the ROS tab is open, so driving never shares the radio.
+  if (tab == ROS) rosLinkStop();
+  if (t == ROS) rosLinkStart();
+#endif
   tab = t;
   if (tab == ROS) rosTabStart();
   drawTabs();
@@ -482,7 +562,7 @@ void saveRuntime() {
   power.putUInt("sleep_min", sleepSinceChargeMin());
 }
 
-// Runs before the display, BLE or backlight start, so a brownout is recorded while the
+// Runs before the display, radio or backlight start, so a brownout is recorded while the
 // battery can still power a flash write. Restarts shorter than a minute (a dying
 // battery restarts over and over) don't replace the last run. Waking from deep sleep
 // continues the session: the totals are still in RTC memory.
@@ -522,7 +602,7 @@ void markCharged() {
   power.putBool("brownout", false);
   saveRuntime();
   Serial.println("Runtime: marked charged");
-  drawStatus(wasConnected);
+  drawStatus();
 }
 
 void saveRuntimeIfDue() {
@@ -540,7 +620,7 @@ void sleepIfIdle() {
   if (millis() - lastActivityMs < SLEEP_AFTER_MS) return;
   if (touch.tirqTouched()) return;  // a finger is down; it would wake the chip at once
   Serial.println("Sleep: idle, going to deep sleep");
-  if (tab == ROS) rosTabStop();
+  rosLinkStop();
 
   if (dimmed) dimmedSessionMs += millis() - dimStartMs;
   dimmed = false;
@@ -664,6 +744,7 @@ void setup() {
   touch.begin(touchSpi);
   touch.setRotation(1);
 
+#if USE_BLE
   BleGamepadConfiguration config;
   config.setAutoReport(false);
   config.setControllerType(CONTROLLER_TYPE_GAMEPAD);
@@ -673,24 +754,33 @@ void setup() {
   config.setAxesMin(AXIS_MIN);
   config.setAxesMax(AXIS_MAX);
   gamepad.begin(&config);
+#else
+  rosLinkStart();
+#endif
 
   drawAll();
   lastActivityMs = millis();
 }
 
 void loop() {
+#if USE_BLE
   bool connected = gamepad.isConnected();
   if (connected != wasConnected) {
     wasConnected = connected;
-    drawStatus(connected);
+    drawStatus();
     noteActivity();                // show the status change
     if (connected) sendGamepad();  // start the host from a centered, disabled state
   }
+#endif
   handleTouch();
+  rosLinkLoop();
   if (tab == ROS) rosTabLoop();
+#if !USE_BLE
+  repeatJoyWhileHeld();
+#endif
   dimIfIdle();
   sleepIfIdle();
   saveRuntimeIfDue();
-  if (runtimeText() != shownRuntime || rosTabLink() != shownLink) drawStatus(connected);
+  if (runtimeText() != shownRuntime || rosLinkState() != shownLink) drawStatus();
   delay(LOOP_MS);
 }

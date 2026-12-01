@@ -1,7 +1,7 @@
-// ROS tab. Connects to rosbridge over a WebSocket and shows how often each topic in topics[]
-// publishes. For now that's /odom and /scan, as placeholders. Nothing else is subscribed, so
-// rosbridge isn't asked to stream more than the ESP32 can read. The connection state is shown
-// in the status bar (rosTabLink), not on the page.
+// ROS tab. Shows how often each topic in topics[] publishes, over ros_link's rosbridge
+// connection. For now that's /odom and /scan, as placeholders. Nothing else is subscribed, so
+// rosbridge isn't asked to stream more than the ESP32 can read. The topics are subscribed only
+// while the tab is open. The connection state is shown in the status bar, not on the page.
 //
 // rosapi's topic list is fetched every TOPIC_REFRESH_MS. A topic is subscribed once it appears
 // there, so rosbridge can infer its type; a topic missing from it shows "not published".
@@ -12,15 +12,9 @@
 #include "ros_tab.h"
 
 #include <ArduinoJson.h>
-#include <WebSocketsClient.h>
-#include <WiFi.h>
 
-#include "secrets.h"
+#include "ros_link.h"
 #include "ui.h"
-
-#ifndef ROSBRIDGE_PORT
-#define ROSBRIDGE_PORT 9090
-#endif
 
 namespace {
 
@@ -29,11 +23,6 @@ constexpr uint32_t RATE_WINDOW_MS = 2000;
 constexpr uint32_t ACTIVE_MS = 3000;   // a topic counts as active if it published this recently
 constexpr uint32_t THROTTLE_MS = 50;   // rosbridge sends at most 20 messages/s per topic
 constexpr uint32_t REDRAW_MS = 500;
-constexpr uint32_t RECONNECT_MS = 3000;
-// Closing the tab waits this long after the WebSocket close before turning Wi-Fi off. Without
-// it rosbridge never sees the close and keeps streaming to a dead socket; its pings (see
-// launch/remote.launch.py) are the backstop for sleeps and resets.
-constexpr uint32_t CLOSE_FLUSH_MS = 100;
 
 // Layout.
 constexpr int ROW_Y = PAGE_Y + 8, ROW_H = 26;
@@ -52,12 +41,7 @@ struct Topic {
 Topic topics[] = {{"/odom"}, {"/scan"}};
 constexpr int TOPIC_COUNT = sizeof(topics) / sizeof(topics[0]);
 
-enum class Link { OFF, JOINING, ONLINE };
-
-WebSocketsClient ws;
-bool wsBegun = false;
-bool connected = false;
-Link wifiLink = Link::OFF;  // not "link": that's a POSIX function
+bool tabOpen = false;
 
 uint32_t nextTopicRefresh = 0, windowStart = 0, lastRedraw = 0;
 
@@ -70,8 +54,7 @@ bool changed(int row, const String& key) {
   return true;
 }
 
-bool hasWifi() { return WIFI_SSID[0] != '\0'; }
-bool hasHost() { return ROSBRIDGE_HOST[0] != '\0'; }
+bool isOnline() { return rosLinkState() == RosLink::ONLINE; }
 
 // ---- rosbridge ----
 
@@ -81,19 +64,14 @@ Topic* findTopic(const char* name) {
   return nullptr;
 }
 
-// Forgets presence and subscriptions: rosbridge drops our subscriptions on disconnect.
+// Forgets presence and subscriptions, and asks for the topic list again at the next loop.
 void resetTopics() {
   for (Topic& t : topics) {
     t.present = t.subscribed = false;
     t.count = 0;
     t.rate = 0;
   }
-}
-
-void sendJson(JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  ws.sendTXT(out);
+  nextTopicRefresh = 0;
 }
 
 void requestTopics() {
@@ -101,7 +79,7 @@ void requestTopics() {
   doc["op"] = "call_service";
   doc["service"] = "/rosapi/topics";
   doc["id"] = "topics";
-  sendJson(doc);
+  rosLinkSend(doc);
 }
 
 void subscribe(const char* name) {
@@ -110,7 +88,14 @@ void subscribe(const char* name) {
   doc["topic"] = name;
   doc["throttle_rate"] = THROTTLE_MS;
   doc["queue_length"] = 1;
-  sendJson(doc);
+  rosLinkSend(doc);
+}
+
+void unsubscribe(const char* name) {
+  JsonDocument doc;
+  doc["op"] = "unsubscribe";
+  doc["topic"] = name;
+  rosLinkSend(doc);
 }
 
 // Marks which topics exist, and subscribes to any that just appeared.
@@ -127,47 +112,6 @@ void handleTopicList(JsonArray names) {
   }
 }
 
-void handleMessage(uint8_t* payload, size_t length) {
-  // Only the envelope is needed: message contents aren't shown, so /scan's ranges are skipped.
-  JsonDocument filter;
-  filter["op"] = true;
-  filter["topic"] = true;
-  filter["id"] = true;
-  filter["values"]["topics"] = true;
-
-  JsonDocument doc;
-  if (deserializeJson(doc, payload, length, DeserializationOption::Filter(filter))) return;
-
-  const char* op = doc["op"] | "";
-  if (strcmp(op, "service_response") == 0 && doc["id"] == "topics") {
-    handleTopicList(doc["values"]["topics"]);
-    return;
-  }
-  if (strcmp(op, "publish") != 0) return;
-  if (Topic* t = findTopic(doc["topic"] | "")) {
-    t->count++;
-    t->lastSeen = millis();
-  }
-}
-
-void onEvent(WStype_t type, uint8_t* payload, size_t length) {
-  switch (type) {
-    case WStype_CONNECTED:
-      connected = true;
-      resetTopics();
-      nextTopicRefresh = 0;
-      break;
-    case WStype_DISCONNECTED:
-      connected = false;
-      break;
-    case WStype_TEXT:
-      handleMessage(payload, length);
-      break;
-    default:
-      break;
-  }
-}
-
 // ---- drawing ----
 
 bool isActive(const Topic& t) { return t.lastSeen && millis() - t.lastSeen < ACTIVE_MS; }
@@ -175,7 +119,7 @@ bool isActive(const Topic& t) { return t.lastSeen && millis() - t.lastSeen < ACT
 void clearRow(int y, int h) { tft.fillRect(0, y, SCREEN_W, h, COLOR_BG); }
 
 String rateText(const Topic& t) {
-  if (!connected) return "-";
+  if (!isOnline()) return "-";
   if (!t.present) return "not published";
   if (!isActive(t)) return "-";
   if (t.rate == 0) return "...";  // active, but the first rate window isn't done
@@ -202,54 +146,48 @@ void drawUpdates() {
 
 }  // namespace
 
-RosLink rosTabLink() {
-  if (wifiLink == Link::OFF) return RosLink::OFF;
-  if (!hasWifi() || !hasHost()) return RosLink::UNCONFIGURED;
-  if (wifiLink == Link::JOINING) return RosLink::JOINING;
-  return connected ? RosLink::ONLINE : RosLink::CONNECTING;
-}
-
 void rosTabStart() {
-  wifiLink = Link::JOINING;
-  connected = false;
+  tabOpen = true;
   resetTopics();
-  if (hasWifi()) {
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  }
 }
 
 void rosTabStop() {
-  if (wsBegun && connected) {
-    ws.disconnect();
-    delay(CLOSE_FLUSH_MS);  // let the close frame leave before Wi-Fi goes off
+  tabOpen = false;
+  for (Topic& t : topics)
+    if (t.subscribed) unsubscribe(t.name);
+  resetTopics();
+}
+
+void rosTabOnConnect() { resetTopics(); }
+
+void rosTabMessage(uint8_t* payload, size_t length) {
+  if (!tabOpen) return;  // a message already on its way when the tab closed
+  // Only the envelope is needed: message contents aren't shown, so /scan's ranges are skipped.
+  JsonDocument filter;
+  filter["op"] = true;
+  filter["topic"] = true;
+  filter["id"] = true;
+  filter["values"]["topics"] = true;
+
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length, DeserializationOption::Filter(filter))) return;
+
+  const char* op = doc["op"] | "";
+  if (strcmp(op, "service_response") == 0 && doc["id"] == "topics") {
+    handleTopicList(doc["values"]["topics"]);
+    return;
   }
-  connected = false;
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);
-  wifiLink = Link::OFF;
+  if (strcmp(op, "publish") != 0) return;
+  if (Topic* t = findTopic(doc["topic"] | "")) {
+    t->count++;
+    t->lastSeen = millis();
+  }
 }
 
 void rosTabLoop() {
-  bool wifiUp = WiFi.status() == WL_CONNECTED;
-  if (wifiLink == Link::JOINING && wifiUp) wifiLink = Link::ONLINE;
-  if (wifiLink == Link::ONLINE && !wifiUp) {
-    wifiLink = Link::JOINING;
-    connected = false;
-  }
-
-  if (wifiLink == Link::ONLINE && hasHost()) {
-    if (!wsBegun) {
-      ws.begin(ROSBRIDGE_HOST, ROSBRIDGE_PORT, "/");
-      ws.onEvent(onEvent);
-      ws.setReconnectInterval(RECONNECT_MS);
-      wsBegun = true;
-    }
-    ws.loop();
-    if (connected && millis() >= nextTopicRefresh) {
-      nextTopicRefresh = millis() + TOPIC_REFRESH_MS;
-      requestTopics();
-    }
+  if (isOnline() && millis() >= nextTopicRefresh) {
+    nextTopicRefresh = millis() + TOPIC_REFRESH_MS;
+    requestTopics();
   }
 
   uint32_t elapsed = millis() - windowStart;

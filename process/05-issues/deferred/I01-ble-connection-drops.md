@@ -2,6 +2,11 @@
 
 **Opened:** 2026-11-22
 
+**Deferred:** 2026-12-01. F02 made the pad Wi-Fi only and disabled
+Bluetooth, so this no longer happens. It was never diagnosed. It matters
+again only if the BLE build (`cyd_ble`) is used; the tests below still
+apply then.
+
 ## Symptom
 
 The pad sometimes drops its BLE connection to the Pi at only 5-10 m, in

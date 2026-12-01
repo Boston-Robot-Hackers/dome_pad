@@ -15,9 +15,10 @@ Before writing or reviewing code, read and follow `.claude/style_guide.md`
 before committing; do not substitute a generic/plugin review for it.
 
 We are developing dome_pad, the Yellow Pad touchscreen gamepad for the DOME robot:
-its ESP32 firmware (`firmware/`, PlatformIO) and a ROS 2 package (joy + teleop
-on the robot, rosbridge + `pad_buttons` on the remote computer). All process files live under
-`process/`: literate docs in `process/01-literate/`, project docs in
+its ESP32 firmware (`firmware/`, PlatformIO) and a ROS 2 package (rosbridge +
+teleop + `joy_watchdog` on the robot, `pad_buttons` on the remote computer).
+The pad works over Wi-Fi only; its Bluetooth code is kept but disabled (F02).
+All process files live under `process/`: literate docs in `process/01-literate/`, project docs in
 `process/02-doc/`, features in `process/03-features/`, tasks in
 `process/04-tasks/`, issues in `process/05-issues/`, and the spec at
 `process/02-doc/spec.md`.

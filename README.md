@@ -5,22 +5,24 @@ arrow to drive, tap Joke for a robot joke, and watch the robot's ROS topics on
 the pad's screen.
 
 ```
-                  BLE                      DDS (Wi-Fi)
-Yellow Pad ─────────────▶ Pi: joy_node ─/joy─┬─▶ teleop_twist_joy ─/cmd_vel─▶ base
-   ▲                                         │
-   │ Wi-Fi (ROS tab)                         └─▶ VM: pad_buttons ─/voice/llm_text─▶ llm_node
-   └──────────────── VM: rosbridge :9090
+            Wi-Fi (WebSocket)
+Yellow Pad ──────────────────▶ Pi: rosbridge :9090 ─/joy─┬─▶ teleop_twist_joy ─/cmd_vel─▶ base
+                                                         ├─▶ joy_watchdog (stops the robot if the pad goes quiet)
+                                                         └─▶ VM: pad_buttons ─/voice/llm_text, /intent
 ```
+
+Everything goes over Wi-Fi. The Bluetooth gamepad code is kept but disabled;
+`process/02-doc/notes.md` says how to turn it back on.
 
 ## What's here
 
 | Path | What it is |
 |---|---|
 | `firmware/` | ESP32 firmware (PlatformIO, Arduino framework). Not built by colcon. |
-| `dome_pad/` | Python: `pad_buttons` (button table, press detection) and its ROS node |
-| `launch/robot.launch.py` | On the Pi: `joy_node` + `teleop_twist_joy` |
-| `launch/remote.launch.py` | On the VM: rosbridge + `pad_buttons` |
-| `config/pad.yaml` | joy and teleop parameters, including the full-stick speeds |
+| `dome_pad/` | Python: `pad_buttons` (button table, press detection) and `joy_watchdog` (releases `/joy` when the pad goes quiet), each with its ROS node |
+| `launch/robot.launch.py` | On the Pi: rosbridge + `teleop_twist_joy` + `joy_watchdog` |
+| `launch/remote.launch.py` | On the VM: `pad_buttons` |
+| `config/pad.yaml` | teleop parameters, including the full-stick speeds |
 | `backup/` | The board's factory firmware image and how to restore it |
 | `process/` | DOME process docs; `process/02-doc/notes.md` has the details |
 
@@ -30,9 +32,9 @@ Three tabs:
 
 - **Drive:** four arrows and STOP. Holding an arrow drives at that
   direction's speed with the dead-man button held; letting go stops. Three
-  keys on the right, **Joke**, **Status** and **C**, are gamepad buttons 2-4.
+  keys on the right, **Joke**, **Status** and **C**, are `/joy` buttons 1-3.
 - **ROS:** the publish rates of `/odom` and `/scan` (placeholders for now),
-  through rosbridge on the VM. Wi-Fi is on only while this tab is open.
+  subscribed only while this tab is open.
 - **Settings:** speed for each direction, in m/s and rad/s.
 
 ## Buttons
@@ -52,8 +54,8 @@ dome_voice's `llm_node` (`/voice/llm_text`), or an intent sent straight to
 ## Running
 
 ```bash
-# Pi (pad paired over Bluetooth)
-bl dome2 robot.launch.py --options "d vo p"
+# Pi (the pad's ROSBRIDGE_HOST must be this computer's address)
+bl dome2 robot.launch.py --options "d c vo p"
 
 # VM (ANTHROPIC_API_KEY set)
 bl dome2 remote.launch.py --options "vo p"
@@ -76,7 +78,7 @@ Firmware, from the Mac with the board on USB:
 
 ```bash
 cd firmware
-cp src/secrets.h.sample src/secrets.h   # once: Wi-Fi and the VM's address
+cp src/secrets.h.sample src/secrets.h   # once: Wi-Fi and the Pi's address
 uvx --from platformio pio run -t upload
 ```
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # setup.py — ament_python packaging for dome_pad
 # Author: Pito Salas and Claude Code
-# Version: 1
+# Version: 2
 # Created: 2026-11-22
-# Updated: 2026-11-22
+# Updated: 2026-12-01
 # Open Source Under MIT license
 import os
 from glob import glob
@@ -37,6 +37,7 @@ setup(
     entry_points={
         "console_scripts": [
             "pad_buttons = dome_pad.pad_buttons_node:main",
+            "joy_watchdog = dome_pad.joy_watchdog_node:main",
         ],
     },
 )

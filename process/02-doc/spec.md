@@ -6,20 +6,28 @@ firmware, plus the ROS 2 package that connects it to the robot.
 
 ## Scope
 
-- **Firmware** (`firmware/`): a BLE gamepad with Drive, ROS and Settings
-  tabs. Drive sends stick values with button 0 held as the dead-man button;
-  the Joke, Status and C keys are buttons 1-3 on `/joy`. The ROS tab shows the publish rates
-  of a few fixed topics (now `/odom` and `/scan`), fed by rosbridge over
-  Wi-Fi; nothing else is subscribed. Power saving: dimming, deep sleep, runtime
-  tracking.
+- **Firmware** (`firmware/`): a Wi-Fi gamepad with Drive, ROS and Settings
+  tabs. It publishes `sensor_msgs/Joy` on `/joy` through rosbridge on the
+  robot. Drive sends stick values with button 0 held as the dead-man button;
+  the Joke, Status and C keys are buttons 1-3. The ROS tab shows the publish
+  rates of a few fixed topics (now `/odom` and `/scan`) over the same
+  rosbridge connection; nothing else is subscribed. Power saving: dimming,
+  deep sleep, runtime tracking.
+- **Bluetooth is disabled, not removed** (F02). The BLE gamepad code stays
+  in the firmware behind a build flag, and `joy_node` stays in
+  `robot.launch.py` behind a launch argument; both are off by default.
 - **Robot side** (`launch/robot.launch.py`, dome2's `pad` subsystem):
-  `joy_node` and `teleop_twist_joy`, publishing `/cmd_vel` only while the
-  dead-man button is held. **Driving never depends on the remote computer.**
+  rosbridge, `teleop_twist_joy`, and `joy_watchdog`. `/cmd_vel` is published
+  only while the dead-man button is held. **Driving never depends on the
+  remote computer.**
+- **Dead-man over Wi-Fi:** the pad repeats `/joy` while an arrow is held. If
+  `/joy` goes quiet with the dead-man button held, `joy_watchdog` publishes a
+  released `/joy`, so a lost link stops the robot.
 - **Remote side** (`launch/remote.launch.py`, dome2's remote `pad`
-  subsystem): rosbridge for the ROS tab, and `pad_buttons`, which acts once
-  per press of a mapped button: a question on `/voice/llm_text` for
-  dome_voice's `llm_node` (conversational keys), or an intent on `/intent`
-  for dome_control (command keys, which skip the LLM).
+  subsystem): `pad_buttons`, which acts once per press of a mapped button: a
+  question on `/voice/llm_text` for dome_voice's `llm_node` (conversational
+  keys), or an intent on `/intent` for dome_control (command keys, which
+  skip the LLM).
 
 ## Button map
 
@@ -39,7 +47,7 @@ firmware, plus the ROS 2 package that connects it to the robot.
 
 | Topic | Type | Direction |
 |---|---|---|
-| `/joy` | `sensor_msgs/Joy` | joy_node → teleop, pad_buttons |
+| `/joy` | `sensor_msgs/Joy` | pad (via rosbridge), joy_watchdog → teleop, pad_buttons |
 | `/cmd_vel` | `geometry_msgs/Twist` | teleop → base |
 | `/voice/llm_text` | `std_msgs/String` | pad_buttons → llm_node |
 | `/intent` | `std_msgs/String` (intent JSON) | pad_buttons → dome_control |
