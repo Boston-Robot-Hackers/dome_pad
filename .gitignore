@@ -31,5 +31,9 @@ Thumbs.db
 # PlatformIO build output and downloaded libraries
 firmware/.pio/
 
+# colcon output, when built from inside the package (build/ is above)
+/install/
+/log/
+
 # Wi-Fi credentials and rosbridge address
 firmware/src/secrets.h
