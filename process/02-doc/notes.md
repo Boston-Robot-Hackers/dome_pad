@@ -187,7 +187,7 @@ were A, B and C until 2026-11-22.
   `vo` in both dome2 launches.
 - **Status** (button 2): `Intent("get_status")`. dome_control's
   `motion_behavior` says "linear speed …, angular speed …", so it needs the
-  `control` subsystem on the Pi: `--options "d c vo p"`.
+  control nodes on the Pi; dome2's `pad.launch.py` starts them.
 - **C** (button 3): unassigned.
 
 **Why Status skips the LLM.** It first sent "What's your status?" to the
@@ -337,8 +337,9 @@ source install/setup.bash
 Run:
 
 ```bash
-bl dome2 robot.launch.py --options "d c vo p" # Pi: drivers, control, voice, pad
-bl dome2 remote.launch.py --options "vo p"    # VM: LLM node, pad_buttons
+bl dome2 base.launch.py      # Pi, first: drivers, battery
+bl dome2 pad.launch.py       # Pi: control, voice, pad
+bl dome2 station.launch.py   # VM: map view, LLM node, pad_buttons
 ```
 
 Or one side alone: `bl dome_pad robot.launch.py` / `remote.launch.py`.

@@ -17,12 +17,10 @@ is committed and pushed, and the pad is flashed with it.
 - **If the link drops again:** watch the pad's serial output for `Link:`
   lines (`notes.md`, "The Wi-Fi link"). One 16 s drop on the first firmware
   was never explained.
-- **Launch:** Pi `bl dome2 robot.launch.py --options "d c vo p"`, VM
-  `bl dome2 remote.launch.py --options "vo p"`.
+- **Launch:** Pi `bl dome2 base.launch.py`, then `bl dome2 pad.launch.py`;
+  VM `bl dome2 station.launch.py`.
 - **Unverified:** the pad's battery draw with Wi-Fi always on and modem
   sleep off.
-- dome2's `remote.launch.py` docstring still says dome_pad starts rosbridge
-  on the VM; that is stale (another repo).
 
 ### Firmware is built on the Mac only
 

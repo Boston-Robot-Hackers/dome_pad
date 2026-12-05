@@ -55,10 +55,10 @@ dome_voice's `llm_node` (`/voice/llm_text`), or an intent sent straight to
 
 ```bash
 # Pi (the pad's ROSBRIDGE_HOST must be this computer's address)
-bl dome2 robot.launch.py --options "d c vo p"
+bl dome2 pad.launch.py          # base.launch.py already running
 
 # VM (ANTHROPIC_API_KEY set)
-bl dome2 remote.launch.py --options "vo p"
+bl dome2 station.launch.py
 ```
 
 Each side can also run alone: `bl dome_pad robot.launch.py`,

@@ -9,7 +9,7 @@
 # Usage:
 #   bl dome_pad robot.launch.py                  # this package alone
 #   bl dome_pad robot.launch.py --bluetooth true # with joy_node (BLE firmware)
-#   bl dome2 robot.launch.py --options "d p"     # via dome2's "pad" subsystem
+#   bl dome2 pad.launch.py                       # via dome2, with control and voice
 """Start what the Yellow Pad needs to drive, all on the robot.
 
 The pad joins Wi-Fi and publishes `/joy` through rosbridge, so these run on

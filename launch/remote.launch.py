@@ -8,7 +8,7 @@
 #
 # Usage:
 #   bl dome_pad remote.launch.py                     # this package alone
-#   bl dome2 remote.launch.py --options "vo p"       # with dome_voice's LLM node
+#   bl dome2 station.launch.py                       # with the LLM node and map view
 """Start `pad_buttons` on the remote computer (the VM).
 
 `pad_buttons` turns pad key presses on `/joy` into a question on
