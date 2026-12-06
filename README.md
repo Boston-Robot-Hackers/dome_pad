@@ -6,7 +6,7 @@ the pad's screen.
 
 ```
             Wi-Fi (WebSocket)
-Yellow Pad ──────────────────▶ Pi: rosbridge :9090 ─/joy─┬─▶ teleop_twist_joy ─/cmd_vel─▶ base
+Yellow Pad ──────────────────▶ Pi: rosbridge :9090 ─/joy─┬─▶ teleop_twist_joy ─/cmd_vel_pad─▶ twist_mux ─▶ base
                                                          ├─▶ joy_watchdog (stops the robot if the pad goes quiet)
                                                          └─▶ VM: pad_buttons ─/voice/llm_text, /intent
 ```

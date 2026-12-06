@@ -17,7 +17,7 @@ firmware, plus the ROS 2 package that connects it to the robot.
   in the firmware behind a build flag, and `joy_node` stays in
   `robot.launch.py` behind a launch argument; both are off by default.
 - **Robot side** (`launch/robot.launch.py`, dome2's `pad` subsystem):
-  rosbridge, `teleop_twist_joy`, and `joy_watchdog`. `/cmd_vel` is published
+  rosbridge, `teleop_twist_joy`, and `joy_watchdog`. `/cmd_vel_pad` is published
   only while the dead-man button is held. **Driving never depends on the
   remote computer.**
 - **Dead-man over Wi-Fi:** the pad repeats `/joy` while an arrow is held. If
@@ -48,6 +48,6 @@ firmware, plus the ROS 2 package that connects it to the robot.
 | Topic | Type | Direction |
 |---|---|---|
 | `/joy` | `sensor_msgs/Joy` | pad (via rosbridge), joy_watchdog → teleop, pad_buttons |
-| `/cmd_vel` | `geometry_msgs/Twist` | teleop → base |
+| `/cmd_vel_pad` | `geometry_msgs/Twist` | teleop → dome2's `twist_mux` (F14) |
 | `/voice/llm_text` | `std_msgs/String` | pad_buttons → llm_node |
 | `/intent` | `std_msgs/String` (intent JSON) | pad_buttons → dome_control |
