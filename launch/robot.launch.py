@@ -23,8 +23,9 @@ computer.
   and with rosbridge's default of no pings the dead connection keeps its
   subscriptions and floods the log with "Write queue full, dropping outgoing
   message".
-- **`teleop_twist_joy`** turns `/joy` into `/cmd_vel`, only while button 0 is
-  held. It reads `config/pad.yaml`.
+- **`teleop_twist_joy`** turns `/joy` into `/cmd_vel_pad`, only while button
+  0 is held. It reads `config/pad.yaml`. `/cmd_vel_pad` is one of dome2's
+  `twist_mux` inputs, the highest after the master stop (dome2 F14).
 - **`joy_watchdog`** publishes a released `/joy` if the pad goes quiet with a
   button held, so a lost link stops the robot.
 
@@ -58,7 +59,11 @@ def robot_launch(bluetooth: bool = False):
         websocket_ping_timeout="30.0",
     )
     bl.node(
-        "teleop_twist_joy", "teleop_node", "teleop_twist_joy_node", param_files=[config]
+        "teleop_twist_joy",
+        "teleop_node",
+        "teleop_twist_joy_node",
+        param_files=[config],
+        remaps={"cmd_vel": "/cmd_vel_pad"},
     )
     bl.node("dome_pad", "joy_watchdog", "joy_watchdog")
     if bluetooth:
