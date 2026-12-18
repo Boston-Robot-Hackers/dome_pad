@@ -46,7 +46,7 @@ def test_joke_press_publishes_its_text_once(node):
 def test_status_press_publishes_the_intent_not_llm_text(node):
     send_joy(node, STATUS_DOWN)
     node.publishers_by_topic["/intent"].publish.assert_called_once_with(
-        pad_buttons_node.String(data=BUTTON_ACTIONS[2].to_json())
+        pad_buttons_node.IntentMsg(name=BUTTON_ACTIONS[2].name, source="pad")
     )
     node.publishers_by_topic["/voice/llm_text"].publish.assert_not_called()
 

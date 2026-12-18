@@ -5,7 +5,8 @@
 # Created: 2026-11-22
 # Updated: 2026-12-01
 # Open Source Under MIT license
-"""Installs minimal fake `rclpy`, `sensor_msgs.msg` and `std_msgs.msg` modules
+"""Installs minimal fake `rclpy`, `sensor_msgs.msg`, `std_msgs.msg` and
+`dome_mission_msgs.msg` modules
 before any test imports `dome_pad.pad_buttons_node`. The fake `Node` records
 what the node creates: its publishers (each a `Mock`), its subscription
 callbacks, keyed by topic, and its timer callbacks, so a test can call a
@@ -64,6 +65,14 @@ class FakeString:
     data: str = ""
 
 
+@dataclass
+class FakeIntentMsg:
+    name: str = ""
+    source: str = ""
+    label: str = ""
+    map_name: str = ""
+
+
 def install_module(name: str, **attributes) -> None:
     module = ModuleType(name)
     for attribute_name, value in attributes.items():
@@ -82,6 +91,8 @@ def install_fake_ros() -> None:
     install_module("sensor_msgs.msg", Joy=FakeJoy)
     install_module("std_msgs")
     install_module("std_msgs.msg", String=FakeString)
+    install_module("dome_mission_msgs")
+    install_module("dome_mission_msgs.msg", Intent=FakeIntentMsg)
 
 
 try:

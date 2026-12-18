@@ -5,7 +5,6 @@
 # Created: 2026-11-22
 # Updated: 2026-11-22
 # Open Source Under MIT license
-import json
 
 import pytest
 
@@ -86,11 +85,6 @@ def test_two_new_presses_in_one_message_both_fire_in_index_order(presses):
 def test_too_few_buttons_raises_with_the_count(presses):
     with pytest.raises(ValueError, match="has 3 buttons"):
         presses.update([0, 1, 0], 0.0)
-
-
-def test_intent_json_is_what_dome_controls_parser_reads():
-    payload = json.loads(Intent("get_status").to_json())
-    assert payload == {"name": "get_status", "source": "pad", "slots": {}}
 
 
 def test_joke_key_asks_the_llm_for_a_robot_joke():

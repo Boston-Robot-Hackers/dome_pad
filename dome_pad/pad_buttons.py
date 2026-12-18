@@ -18,7 +18,7 @@ Two kinds of action:
 - **`Intent`**: an intent published straight to `/intent`, skipping the LLM.
   For commands. Status is one: through the LLM, repeated identical status
   questions made Claude conclude the robot wasn't answering (it never sees
-  dome_control's spoken reply) and stop sending the intent.
+  the robot's spoken reply) and stop sending the intent.
 
 `ButtonPresses.update` takes each `/joy` button array, with the time, and
 returns the actions for mapped buttons that went from released to pressed
@@ -32,7 +32,6 @@ and the robot said its status twice. The cooldown is per key, so pressing a
 different key right after still fires.
 """
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -49,14 +48,10 @@ class LlmText:
 class Intent:
     name: str
 
-    def to_json(self) -> str:
-        """The `/intent` payload, in the format dome_control's IntentParser reads."""
-        return json.dumps({"name": self.name, "source": INTENT_SOURCE, "slots": {}})
-
 
 BUTTON_ACTIONS: dict[int, LlmText | Intent] = {
     1: LlmText("Tell me a robot joke."),  # Joke
-    2: Intent("get_status"),  # Status: dome_control says the speeds
+    2: Intent("get_status"),  # Status: battery level and what the robot is doing
 }
 
 

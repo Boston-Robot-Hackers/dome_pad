@@ -13,7 +13,7 @@
 
 `pad_buttons` turns pad key presses on `/joy` into a question on
 `/voice/llm_text`, which dome_voice's `llm_node` answers (Joke), or an intent
-on `/intent` for dome_control (Status). Without `llm_node` running, Joke goes
+on `/intent` for dome_mission (Status). Without `llm_node` running, Joke goes
 unanswered.
 
 rosbridge, which the pad connects to, runs on the robot (`robot.launch.py`).

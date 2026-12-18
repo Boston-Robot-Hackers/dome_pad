@@ -41,14 +41,14 @@ Three tabs:
 
 `pad_buttons` on the VM turns each press into an action: a question for
 dome_voice's `llm_node` (`/voice/llm_text`), or an intent sent straight to
-`/intent` for dome_control. The table is `BUTTON_ACTIONS` in
+`/intent` for dome_mission. The table is `BUTTON_ACTIONS` in
 `dome_pad/pad_buttons.py`.
 
 | Pad | `/joy` button | Does |
 |---|---|---|
 | any arrow | 0 | dead-man button for teleop (never mapped) |
 | Joke | 1 | asks Claude for a robot joke; the robot says it |
-| Status | 2 | sends the `get_status` intent (no LLM); dome_control, the robot's `c` subsystem, says the speeds |
+| Status | 2 | sends the `get_status` intent (no LLM); dome_mission says the battery level and what the robot is doing |
 | C | 3 | nothing yet |
 
 ## Running
