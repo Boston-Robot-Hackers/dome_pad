@@ -41,31 +41,34 @@ on every `cmd_vel` topic (time, topic, linear x, angular z).
 
 ## Latest theory
 
-The gaps come from one of two places, and the log cannot tell which:
-
-- **Wi-Fi:** the pad's messages are delayed or bunched on the way.
-- **The robot's load:** the load average was 5.9 on 4 cores, with Nav2, the
-  camera, the depth cloud and a bag recorder running. A starved
-  `rosbridge_websocket` or `teleop_twist_joy_node` would delay messages the
-  same way.
+The robot's load (5.9 on 4 cores during the drive) was the other suspect.
+It is now the weaker one: from 17:49 to 17:54, with the stack stopped and
+the robot standing still, a quarter of the router pings still went
+unanswered, on 2.4 GHz.
 
 Not checked: whether the motor driver (`gendrv`) has its own, shorter
 timeout, which would make the shorter gaps jerk too.
 
-**Wi-Fi is the stronger suspect.** The robot pings its router once a
-second (`dome2/tools/wifi_log.sh`, `~/wifi-log/2026-12-18.log`):
+**Wi-Fi is the cause, and the band is why.** The robot pings its router
+once a second (`dome2/tools/wifi_log.sh`, `~/wifi-log/`). Split by the band
+the Pi was on:
 
-| | 17:31 to 17:35, the jerky drive | 17:49 to 17:54 |
-|---|---|---|
-| Pings with no answer | 20 of 249 | 100 of 374 |
-| Median reply | 21 ms | 36 ms |
-| Slowest 5% | 0.86 s or more | 2.9 s or more |
-| Slowest | 4.5 s | 4.4 s |
+| Day | On 5 GHz | On 2.4 GHz | Fell to 2.4 GHz at |
+|---|---|---|---|
+| 2026-12-16 | 2.8% lost or over 0.5 s | 20% | 17:02 |
+| 2026-12-17 | 3.4% | 45% | 17:04 |
+| 2026-12-18 | 3.5% | 14% | 15:52, back to 5 GHz at 18:03 |
 
-The signal was strong (−25 to −42 dBm) and power saving was off, but the
-link rate was low: mostly 5.5 to 7.2 Mbit/s, on 2.4 GHz channel 11. A
-strong signal with a low rate usually means interference or a crowded
-channel. *Inferred; the channel was not surveyed.*
+**The whole drive was on 2.4 GHz** (channel 11). During it, 20 of 249
+pings went unanswered and replies took up to 4.5 s. The 2.4 GHz signal
+was strong (−25 to −42 dBm) but the link ran at 5.5 to 7.2 Mbit/s; on
+5 GHz the signal is weaker (−63 to −66 dBm) and the link runs at about
+200 to 300 Mbit/s.
 
-Telling the two apart: log `/joy`'s arrival times with the robot idle (no
-Nav2, no camera), then with the full `dm slam` load, from the same spot.
+This is the same band problem as `dome2` I02 (EKF stalls), which tracks
+the fix: keep the Pi on the eero's 5 GHz band. Netplan's `band: 5GHz`
+alone does not hold it there; pinning the access point's `bssid` has not
+been tried.
+
+**Next:** once the Pi is held on 5 GHz, drive with the pad and log
+`/cmd_vel_pad` again. If the gaps are gone, close this as `dome2` I02's.
