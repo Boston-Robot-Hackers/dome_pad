@@ -72,3 +72,15 @@ been tried.
 
 **Next:** once the Pi is held on 5 GHz, drive with the pad and log
 `/cmd_vel_pad` again. If the gaps are gone, close this as `dome2` I02's.
+
+## Update 2026-12-21: the check above, on 5 GHz
+
+The Pi is now held on the 5 GHz access point (`bssid` pinned; −60 dBm,
+195 Mbit/s up). Driving with the pad, the gaps are gone: median 107 ms,
+99th percentile 138–141 ms, longest 189–439 ms, with and without the full
+stack (`dome_semantic`'s `process/07-runs/stutter1221/`). No gap reached
+twist_mux's 0.5 s timeout.
+
+The robot still jerks, for another reason: the pad itself sends brief
+releases. That is I03. This issue can be closed as `dome2` I02's, if the
+user agrees.
